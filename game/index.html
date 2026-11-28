@@ -14,7 +14,7 @@
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 0.6rem;
       background: radial-gradient(circle at 50% 38%, rgba(6, 18, 36, 0.1), rgba(6, 16, 32, 0.78) 78%);
-      text-align: center; user-select: none; transition: opacity 260ms ease;
+      text-align: center; user-select: none; transition: opacity 260ms ease; z-index: 20;
     }
     .overlay.hidden { opacity: 0; pointer-events: none; }
 
@@ -25,6 +25,7 @@
       -webkit-background-clip: text; background-clip: text; color: transparent;
       filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.55));
     }
+    .logo.small { font-size: clamp(2rem, 6vw, 3.6rem); }
     .tagline { margin: 0; font-size: clamp(0.85rem, 2.2vw, 1.15rem); color: #cfe9ff; }
     .tagline b { color: #7ef0ff; }
 
@@ -43,10 +44,89 @@
       border: 1px solid #4d7699; border-radius: 4px; background: rgba(10, 28, 46, 0.8);
       color: #d9edff; font-size: 0.74rem;
     }
+
+    /* ------------------------------------------------------------------ */
+    /* In-game HUD                                                         */
+    #hud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    #hud.visible { display: block; }
+
+    #crosshair {
+      position: absolute; left: 50%; top: 50%; width: 18px; height: 18px;
+      transform: translate(-50%, -50%);
+    }
+    #crosshair::before, #crosshair::after {
+      content: ""; position: absolute; background: rgba(238, 252, 255, 0.9);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    }
+    #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+    #crosshair::after { left: 0; top: 8px; width: 18px; height: 2px; }
+
+    #goal {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.5rem 1.1rem; border-radius: 999px;
+      background: rgba(7, 22, 38, 0.72); border: 1px solid rgba(120, 220, 255, 0.25);
+      font-size: 0.95rem; letter-spacing: 0.05em;
+    }
+    #goal .gem { color: #8fe9ff; text-shadow: 0 0 10px #46c6e6; }
+    #goal .count { color: #fff3c9; font-weight: bold; }
+    #goal.full { border-color: rgba(255, 213, 110, 0.7); box-shadow: 0 0 22px rgba(255, 200, 90, 0.35); }
+
+    #hotbar {
+      position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 6px; pointer-events: auto;
+    }
+    .slot {
+      width: 74px; height: 64px; position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      border: 2px solid rgba(120, 160, 190, 0.4); border-radius: 10px;
+      background: rgba(7, 20, 34, 0.72); cursor: pointer; user-select: none;
+      transition: transform 90ms ease, border-color 90ms ease;
+    }
+    .slot:hover { border-color: rgba(160, 225, 255, 0.7); }
+    .slot.active {
+      border-color: #b8f4ff; transform: translateY(-6px);
+      box-shadow: 0 0 18px rgba(110, 225, 255, 0.35);
+    }
+    .slot .num {
+      position: absolute; top: 2px; left: 5px; font-size: 0.62rem; color: #8fb4cc;
+    }
+    .slot .swatch {
+      width: 24px; height: 24px; border-radius: 5px;
+      background: var(--c, #fff); box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.28);
+    }
+    .slot .name { font-size: 0.6rem; letter-spacing: 0.06em; color: #cfe6f5; text-transform: uppercase; }
+
+    #hint {
+      position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%);
+      font-size: 0.72rem; color: rgba(200, 228, 245, 0.72); letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    #flipflash {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 9;
+      background: radial-gradient(circle at 50% 50%, rgba(150, 235, 255, 0) 30%, rgba(120, 205, 255, 0.4) 100%);
+      transition: opacity 420ms ease;
+    }
+    #flipflash.on { opacity: 1; transition: opacity 40ms ease; }
+
+    #win { background: radial-gradient(circle at 50% 45%, rgba(20, 40, 60, 0.25), rgba(4, 12, 24, 0.82) 80%); }
+    #win .stamp {
+      font-size: 0.78rem; letter-spacing: 0.34em; text-transform: uppercase; color: #ffe6a3;
+      text-shadow: 0 0 16px rgba(255, 205, 90, 0.8);
+    }
   </style>
 </head>
 <body>
   <div id="stage"></div>
+  <div id="flipflash"></div>
+
+  <div id="hud">
+    <div id="crosshair"></div>
+    <div id="goal"><span class="gem">✦</span> Sky Crystals <span class="count" id="crystal-count">0 / 6</span></div>
+    <div id="hint">Left click dig · right click place · 1–6 choose block · G or the Flip Shrine flips gravity</div>
+    <div id="hotbar"></div>
+  </div>
 
   <div id="title" class="overlay">
     <h1 class="logo">Tumblesky</h1>
@@ -56,8 +136,17 @@
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp;·&nbsp;
       <kbd>Space</kbd> jump &nbsp;·&nbsp; <kbd>G</kbd> flip gravity<br />
       <kbd>1</kbd>–<kbd>6</kbd> pick a block &nbsp;·&nbsp;
-      <kbd>Left</kbd> dig &nbsp;·&nbsp; <kbd>Right</kbd> place &nbsp;·&nbsp; <kbd>R</kbd> restart
+      <kbd>Left</kbd> dig &nbsp;·&nbsp; <kbd>Right</kbd> place &nbsp;·&nbsp; <kbd>R</kbd> restart<br />
+      Mine all six Sky Crystals and light the Beacon at the middle of the meadow.
     </p>
+  </div>
+
+  <div id="win" class="overlay hidden">
+    <p class="stamp">Beacon lit</p>
+    <h1 class="logo small">Sky Restored</h1>
+    <p class="tagline">All six Sky Crystals are home. The meadow glows gold.</p>
+    <button id="again" class="play" type="button">Play again</button>
+    <p class="keys"><kbd>R</kbd> starts a fresh world at any time.</p>
   </div>
 
   <script src="vendor/three.min.js"></script>

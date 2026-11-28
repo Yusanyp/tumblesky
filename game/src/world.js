@@ -6,7 +6,7 @@
 // Everything is deterministic from the seed, so a screenshot scene can name a
 // seed and get the same islands back.
 
-import { AIR, MEADOW, SOIL, STONE, BARK, CANOPY, SAND, SKYMOSS, CRYSTAL, BEACON } from './blocks.js';
+import { AIR, MEADOW, SOIL, STONE, BARK, CANOPY, SAND, SKYMOSS, CRYSTAL, BEACON, FLIP } from './blocks.js';
 
 export const WORLD_SIZE = { x: 48, y: 64, z: 48 };
 
@@ -41,6 +41,8 @@ export class World {
     this.data = new Uint8Array(this.sx * this.sy * this.sz);
     this.spawn = { x: this.sx / 2 + 0.5, y: GROUND_TOP + 2.2, z: this.sz / 2 + 0.5 };
     this.crystals = [];
+    this.beacon = null;
+    this.flipShrine = null;
     this.generate();
   }
 
@@ -68,6 +70,7 @@ export class World {
     this.plantTrees();
     this.hangCrystals();
     this.carveBeaconShrine();
+    this.buildFlipShrine();
   }
 
   buildLowerIsland() {
@@ -224,5 +227,47 @@ export class World {
     const spawnZ = z + 5;
     const spawnTop = this.surfaceAt(spawnX, spawnZ, top);
     this.spawn = { x: spawnX + 0.5, y: spawnTop + 1.02, z: spawnZ + 0.5 };
+  }
+
+  // The Flip Shrine: a small stone platform with a glowing violet plate in its
+  // middle and four capped posts around it. Walking on the plate reverses the
+  // player's gravity, the same as pressing G, so the twist can be found by
+  // exploring the meadow as well as by reading the controls.
+  buildFlipShrine() {
+    const cx = Math.round(this.sx / 2);
+    const cz = Math.round(this.sz / 2);
+    const x = cx - 9;
+    const z = cz + 3;
+    const width = 2;
+
+    let platformTop = 0;
+    for (let ox = -width; ox <= width; ox += 1) {
+      for (let oz = -width; oz <= width; oz += 1) {
+        platformTop = Math.max(platformTop, this.surfaceAt(x + ox, z + oz));
+      }
+    }
+    const plateY = platformTop + 1;
+
+    for (let ox = -width; ox <= width; ox += 1) {
+      for (let oz = -width; oz <= width; oz += 1) {
+        const top = this.surfaceAt(x + ox, z + oz);
+        // Fill from the local ground up to the platform so the shrine never
+        // floats, then clear the air above it of trees and canopy.
+        for (let y = top + 1; y < plateY; y += 1) this.set(x + ox, y, z + oz, STONE);
+        for (let y = plateY + 1; y <= plateY + 5; y += 1) this.set(x + ox, y, z + oz, AIR);
+        this.set(x + ox, plateY, z + oz, STONE);
+      }
+    }
+
+    // The plate the player steps on, and four glowing posts that mark it from
+    // a distance.
+    this.set(x, plateY, z, FLIP);
+    for (const [ox, oz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
+      this.set(x + ox, plateY + 1, z + oz, STONE);
+      this.set(x + ox, plateY + 2, z + oz, STONE);
+      this.set(x + ox, plateY + 3, z + oz, FLIP);
+    }
+
+    this.flipShrine = { x, y: plateY, z };
   }
 }

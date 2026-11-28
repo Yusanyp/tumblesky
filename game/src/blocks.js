@@ -13,6 +13,7 @@ export const SAND = 6; // the lower island's beaches
 export const SKYMOSS = 7; // the hanging island's underside turf
 export const CRYSTAL = 8; // sky crystal, grows downward off the upper island
 export const BEACON = 9; // the shrine that ends the run
+export const FLIP = 10; // the Flip Shrine's glowing plate, which reverses gravity
 
 export const BLOCKS = [
   { id: AIR, name: 'air', solid: false, color: [0, 0, 0] },
@@ -25,6 +26,7 @@ export const BLOCKS = [
   { id: SKYMOSS, name: 'skymoss', solid: true, color: [0.55, 0.83, 0.78] },
   { id: CRYSTAL, name: 'crystal', solid: true, color: [0.42, 0.86, 1.0] },
   { id: BEACON, name: 'beacon', solid: true, color: [1.0, 0.79, 0.34] },
+  { id: FLIP, name: 'flip', solid: true, color: [0.78, 0.5, 1.0] },
 ];
 
 // The six kinds the player can place from the hotbar (1-6).
@@ -36,4 +38,9 @@ export function isSolid(id) {
 
 export function colorOf(id) {
   return BLOCKS[id].color;
+}
+
+export function labelOf(id) {
+  const name = BLOCKS[id].name;
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
