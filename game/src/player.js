@@ -68,9 +68,11 @@ export class Player {
     this.vx += (wishX * WALK - this.vx) * Math.min(1, accel * dt);
     this.vz += (wishZ * WALK - this.vz) * Math.min(1, accel * dt);
 
+    let jumped = false;
     if (jump && this.onGround) {
       this.vy = JUMP * -this.gravitySign;
       this.onGround = false;
+      jumped = true;
     }
 
     this.vy += GRAVITY * this.gravitySign * dt;
@@ -80,6 +82,7 @@ export class Player {
     this.moveAxis('z', this.vz * dt);
     this.onGround = false;
     this.moveAxis('y', this.vy * dt);
+    return jumped;
   }
 
   // Move on one axis, then push back out of whatever solid block we entered.

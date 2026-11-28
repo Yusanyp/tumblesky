@@ -72,6 +72,37 @@
     #goal .count { color: #fff3c9; font-weight: bold; }
     #goal.full { border-color: rgba(255, 213, 110, 0.7); box-shadow: 0 0 22px rgba(255, 200, 90, 0.35); }
 
+    #vitals {
+      position: absolute; top: 18px; left: 20px;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    }
+    .hearts { display: flex; gap: 4px; font-size: 24px; line-height: 1; }
+    .heart {
+      transition: color 180ms ease, transform 180ms ease, text-shadow 180ms ease;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+    }
+    .heart.full { color: #ff5c78; text-shadow: 0 0 12px rgba(255, 92, 120, 0.65), 0 2px 5px rgba(0, 0, 0, 0.6); }
+    .heart.empty { color: rgba(220, 238, 250, 0.18); transform: scale(0.9); }
+    .heart.pulse { animation: heart-pop 260ms ease; }
+    @keyframes heart-pop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.35); }
+      100% { transform: scale(1); }
+    }
+
+    #gravity-pill {
+      display: flex; align-items: center; gap: 0.45rem;
+      padding: 0.34rem 0.8rem; border-radius: 999px;
+      background: rgba(7, 22, 38, 0.72); border: 1px solid rgba(120, 220, 255, 0.25);
+      font-size: 0.72rem; letter-spacing: 0.09em; text-transform: uppercase; color: #bfe3f5;
+      transition: border-color 220ms ease, box-shadow 220ms ease;
+    }
+    #gravity-pill .arrow { font-size: 0.9rem; color: #8fe9ff; }
+    #gravity-pill.up {
+      border-color: rgba(190, 150, 255, 0.65); box-shadow: 0 0 16px rgba(160, 120, 255, 0.3);
+    }
+    #gravity-pill.up .arrow { color: #c9a6ff; text-shadow: 0 0 10px rgba(190, 150, 255, 0.8); }
+
     #hotbar {
       position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
       display: flex; gap: 6px; pointer-events: auto;
@@ -110,21 +141,45 @@
     }
     #flipflash.on { opacity: 1; transition: opacity 40ms ease; }
 
+    #hurtflash {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 11;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 70, 90, 0) 34%, rgba(255, 46, 74, 0.48) 100%);
+      transition: opacity 460ms ease;
+    }
+    #hurtflash.on { opacity: 1; transition: opacity 60ms ease; }
+
     #win { background: radial-gradient(circle at 50% 45%, rgba(20, 40, 60, 0.25), rgba(4, 12, 24, 0.82) 80%); }
     #win .stamp {
       font-size: 0.78rem; letter-spacing: 0.34em; text-transform: uppercase; color: #ffe6a3;
       text-shadow: 0 0 16px rgba(255, 205, 90, 0.8);
     }
+
+    #lose { background: radial-gradient(circle at 50% 45%, rgba(60, 14, 26, 0.3), rgba(14, 4, 10, 0.86) 80%); }
+    #lose .stamp {
+      font-size: 0.78rem; letter-spacing: 0.34em; text-transform: uppercase; color: #ff9aa8;
+      text-shadow: 0 0 16px rgba(255, 90, 120, 0.8);
+    }
+    #lose .logo { background: linear-gradient(180deg, #ffe9ec 0%, #ff849a 55%, #7a2f45 100%); -webkit-background-clip: text; background-clip: text; }
+    button.play.retry { background: linear-gradient(180deg, #ffb9c4, #e86b84); }
+    button.play.retry:hover { background: linear-gradient(180deg, #ffd3da, #f1839a); }
   </style>
 </head>
 <body>
   <div id="stage"></div>
   <div id="flipflash"></div>
+  <div id="hurtflash"></div>
 
   <div id="hud">
     <div id="crosshair"></div>
+    <div id="vitals">
+      <div id="hearts" class="hearts"></div>
+      <div id="gravity-pill" class="down">
+        <span class="arrow" id="gravity-arrow">▼</span>
+        <span id="gravity-label">Gravity down</span>
+      </div>
+    </div>
     <div id="goal"><span class="gem">✦</span> Sky Crystals <span class="count" id="crystal-count">0 / 6</span></div>
-    <div id="hint">Left click dig · right click place · 1–6 choose block · G or the Flip Shrine flips gravity</div>
+    <div id="hint">Left click dig · right click place · 1–6 choose block · G or the Flip Shrine flips gravity · falling into the void costs a heart</div>
     <div id="hotbar"></div>
   </div>
 
@@ -147,6 +202,14 @@
     <p class="tagline">All six Sky Crystals are home. The meadow glows gold.</p>
     <button id="again" class="play" type="button">Play again</button>
     <p class="keys"><kbd>R</kbd> starts a fresh world at any time.</p>
+  </div>
+
+  <div id="lose" class="overlay hidden">
+    <p class="stamp">The void claims you</p>
+    <h1 class="logo small">Game Over</h1>
+    <p class="tagline">Your hearts ran out over the open sky.</p>
+    <button id="retry" class="play retry" type="button">Try again</button>
+    <p class="keys"><kbd>R</kbd> also starts a fresh world.</p>
   </div>
 
   <script src="vendor/three.min.js"></script>

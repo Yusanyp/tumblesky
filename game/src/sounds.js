@@ -34,6 +34,8 @@ function blip(freq, endFreq, duration, type, volume) {
 const CUES = {
   break: () => blip(180, 90, 0.09, 'square', 0.05),
   place: () => blip(260, 320, 0.07, 'triangle', 0.06),
+  jump: () => blip(330, 540, 0.13, 'sine', 0.07),
+  hurt: () => blip(320, 90, 0.22, 'sawtooth', 0.06),
   crystal: () => {
     blip(660, 990, 0.16, 'sine', 0.09);
     setTimeout(() => blip(990, 1480, 0.18, 'sine', 0.07), 90);
@@ -45,7 +47,14 @@ const CUES = {
       setTimeout(() => blip(freq, freq * 1.01, 0.3, 'sine', 0.08), i * 150);
     });
   },
+  lose: () => {
+    [392, 330, 262, 196].forEach((freq, i) => {
+      setTimeout(() => blip(freq, freq * 0.86, 0.34, 'triangle', 0.08), i * 170);
+    });
+  },
 };
+
+export const SOUND_NAMES = Object.keys(CUES);
 
 export function playSound(name) {
   try {

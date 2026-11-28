@@ -10,6 +10,7 @@ import { HOTBAR, BEACON, FLIP, CRYSTAL, colorOf, labelOf } from './blocks.js';
 import { raycastVoxel, breakBlock, placeBlock } from './mining.js';
 import { GravityFlip } from './gravity.js';
 import { SkyObjective } from './objective.js';
+import { Health } from './health.js';
 import { playSound } from './sounds.js';
 
 const SEED = 7;
@@ -20,11 +21,18 @@ const title = document.getElementById('title');
 const playButton = document.getElementById('play');
 const winPanel = document.getElementById('win');
 const againButton = document.getElementById('again');
+const losePanel = document.getElementById('lose');
+const retryButton = document.getElementById('retry');
 const hud = document.getElementById('hud');
 const hotbarEl = document.getElementById('hotbar');
 const crystalCountEl = document.getElementById('crystal-count');
 const goalEl = document.getElementById('goal');
+const heartsEl = document.getElementById('hearts');
+const gravityPill = document.getElementById('gravity-pill');
+const gravityArrow = document.getElementById('gravity-arrow');
+const gravityLabel = document.getElementById('gravity-label');
 const flipFlash = document.getElementById('flipflash');
+const hurtFlash = document.getElementById('hurtflash');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -80,9 +88,10 @@ let islands;
 let player;
 let gravity;
 let objective;
+let health;
 
 const game = {
-  mode: 'title', // title | play | won
+  mode: 'title', // title | play | won | lost
   time: 0,
   pointerLocked: false,
   freeLook: false,
@@ -121,9 +130,11 @@ function createSession() {
   player.yaw = Math.PI / 4;
   gravity = new GravityFlip(player, (source) => {
     flashFlip();
+    updateHud();
     playSound('flip');
   });
   objective = new SkyObjective(world.crystals.length);
+  health = new Health();
 
   game.time = 0;
   updateHud();
@@ -162,11 +173,34 @@ function selectSlot(index) {
 function updateHud() {
   crystalCountEl.textContent = `${objective.collected} / ${objective.total}`;
   goalEl.classList.toggle('full', objective.won);
+  renderHearts();
+  updateGravityHud();
+}
+
+function renderHearts() {
+  const marks = [];
+  for (let i = 0; i < health.max; i += 1) {
+    marks.push(`<span class="heart ${i < health.hearts ? 'full' : 'empty'}">♥</span>`);
+  }
+  heartsEl.innerHTML = marks.join('');
+}
+
+function updateGravityHud() {
+  const up = player.gravitySign > 0;
+  gravityPill.classList.toggle('up', up);
+  gravityPill.classList.toggle('down', !up);
+  gravityArrow.textContent = up ? '▲' : '▼';
+  gravityLabel.textContent = up ? 'Gravity up' : 'Gravity down';
 }
 
 function flashFlip() {
   flipFlash.classList.add('on');
   setTimeout(() => flipFlash.classList.remove('on'), 70);
+}
+
+function flashHurt() {
+  hurtFlash.classList.add('on');
+  setTimeout(() => hurtFlash.classList.remove('on'), 90);
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +210,7 @@ const keys = new Set();
 window.addEventListener('keydown', (event) => {
   keys.add(event.code);
   if (event.repeat) return;
-  if (event.code === 'KeyR' && (game.mode === 'play' || game.mode === 'won')) restartGame();
+  if (event.code === 'KeyR' && (game.mode === 'play' || game.mode === 'won' || game.mode === 'lost')) restartGame();
   if (event.code === 'KeyG' && game.mode === 'play') gravity.flip('key');
   if (event.code === 'Escape' && game.mode === 'play') document.exitPointerLock?.();
   if (event.code.startsWith('Digit') && game.mode === 'play') {
@@ -231,6 +265,7 @@ function startPlay(freeLook = false) {
   game.freeLook = freeLook;
   title.classList.add('hidden');
   winPanel.classList.add('hidden');
+  losePanel.classList.add('hidden');
   hud.classList.add('visible');
   updateHud();
   if (!freeLook) {
@@ -247,6 +282,7 @@ playButton.addEventListener('click', () => {
   startPlay(false);
 });
 againButton.addEventListener('click', restartGame);
+retryButton.addEventListener('click', restartGame);
 
 // ---------------------------------------------------------------------------
 // Actions: digging, building, flipping, winning, restarting
@@ -300,6 +336,34 @@ function place() {
   return true;
 }
 
+// Falling off the islands: back to the meadow, one heart lighter. With the
+// last heart gone the run ends on the game over panel.
+function damagePlayer(amount = 1) {
+  if (game.mode !== 'play') return false;
+  health.hurt(amount);
+  updateHud();
+  flashHurt();
+  playSound('hurt');
+  if (health.lost) loseGame();
+  return true;
+}
+
+function fallIntoVoid() {
+  respawnPlayer();
+  damagePlayer(1);
+}
+
+function loseGame() {
+  if (game.mode === 'lost') return;
+  game.mode = 'lost';
+  hud.classList.add('visible');
+  losePanel.classList.remove('hidden');
+  highlight.visible = false;
+  updateHud();
+  playSound('lose');
+  document.exitPointerLock?.();
+}
+
 function winGame() {
   if (game.mode === 'won') return;
   game.mode = 'won';
@@ -322,6 +386,7 @@ function respawnPlayer() {
 function restartGame() {
   createSession();
   winPanel.classList.add('hidden');
+  losePanel.classList.add('hidden');
   startPlay(game.freeLook);
   camera.position.set(player.x, player.cameraY, player.z);
   camera.rotation.set(player.pitch, player.yaw, 0);
@@ -352,11 +417,11 @@ function updatePlay(dt) {
     wishZ /= length;
   }
 
-  player.step(dt, wishX, wishZ, keys.has('Space'));
+  if (player.step(dt, wishX, wishZ, keys.has('Space'))) playSound('jump');
 
   // Off either edge of the sky column: back to the meadow with the crystals
-  // already gathered kept.
-  if (player.y < -10 || player.y > world.sy + 10) respawnPlayer();
+  // already gathered kept, minus a heart.
+  if (player.y < -10 || player.y > world.sy + 10) fallIntoVoid();
 
   camera.position.set(player.x, player.cameraY, player.z);
   camera.rotation.y = player.yaw;
@@ -439,6 +504,15 @@ function stageScene() {
       player.z = world.spawn.z + 2.5;
       player.yaw = Math.PI / 4 + 0.25;
     }
+    if (shot === 'over') {
+      health.hearts = 0;
+      health.lost = true;
+      loseGame();
+      player.x = world.spawn.x - 3;
+      player.z = world.spawn.z + 3;
+      player.yaw = -Math.PI / 2;
+      player.pitch = 0.24;
+    }
     if (shot === 'win') {
       for (const crystal of world.crystals) {
         if (crystal.taken) continue;
@@ -477,6 +551,7 @@ window.tumblesky = {
   get player() { return player; },
   get gravity() { return gravity; },
   get objective() { return objective; },
+  get health() { return health; },
   camera,
   scene,
   state: game,
@@ -494,6 +569,7 @@ window.tumblesky = {
       camera.rotation.set(player.pitch, player.yaw, 0);
     },
     flip() { return gravity.flip('debug'); },
+    damage: damagePlayer,
     restart: restartGame,
     target: currentTarget,
     select: selectSlot,
