@@ -220,14 +220,20 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('keyup', (event) => keys.delete(event.code));
 
-renderer.domElement.addEventListener('click', () => {
-  if (game.mode === 'play' && !game.pointerLocked && !game.freeLook) {
-    try {
-      renderer.domElement.requestPointerLock?.();
-    } catch {
-      // Pointer lock may be refused; the game still takes keyboard input.
-    }
+// requestPointerLock returns a promise in current browsers. A refused lock
+// (an unfocused window, a page in an iframe) rejects asynchronously, so the
+// rejection is swallowed here too: the game still takes keyboard input.
+function requestPointerLock() {
+  try {
+    const pending = renderer.domElement.requestPointerLock?.();
+    if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+  } catch {
+    // A synchronous refusal means the same: play on without the mouse.
   }
+}
+
+renderer.domElement.addEventListener('click', () => {
+  if (game.mode === 'play' && !game.pointerLocked && !game.freeLook) requestPointerLock();
 });
 
 document.addEventListener('pointerlockchange', () => {
@@ -268,13 +274,7 @@ function startPlay(freeLook = false) {
   losePanel.classList.add('hidden');
   hud.classList.add('visible');
   updateHud();
-  if (!freeLook) {
-    try {
-      renderer.domElement.requestPointerLock?.();
-    } catch {
-      // Keyboard play still works without pointer lock.
-    }
-  }
+  if (!freeLook) requestPointerLock();
 }
 
 playButton.addEventListener('click', () => {
@@ -500,9 +500,14 @@ function stageScene() {
     startPlay(true);
     player.pitch = 0.18;
     if (shot === 'play') {
-      player.x = world.spawn.x + 2.5;
-      player.z = world.spawn.z + 2.5;
-      player.yaw = Math.PI / 4 + 0.25;
+      // A few steps off spawn, tilted up so the shot carries the twist:
+      // the meadow underfoot and the upside-down island with its crystals
+      // hanging overhead.
+      player.x = world.spawn.x + 2;
+      player.z = world.spawn.z + 2;
+      player.y = world.surfaceAt(Math.floor(player.x), Math.floor(player.z)) + 1.02;
+      player.yaw = Math.PI / 4 + 0.45;
+      player.pitch = 0.5;
     }
     if (shot === 'over') {
       health.hearts = 0;
